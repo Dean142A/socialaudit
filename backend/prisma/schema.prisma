@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  TEAM
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role     @default(TEAM)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  auditsCreated Audit[]   @relation("AuditCreator")
+  comments      Comment[]
+}
+
+model Audit {
+  id          String   @id @default(uuid())
+  platform    String   // instagram, facebook, twitter, linkedin, tiktok
+  profileUrl  String
+  accountType String?
+  notes       String?
+  status      String   @default("draft") // draft, pending, processing, completed, failed
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  creator    User         @relation("AuditCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  metrics    Metric?
+  screenshots Screenshot[]
+  reports    Report[]
+  comments   Comment[]
+}
+
+model Metric {
+  id             String   @id @default(uuid())
+  auditId        String   @unique
+  followers      Int?
+  engagementRate Float?
+  impressions    Int?
+  reach          Int?
+  postFrequency  Float?   // posts per week
+  rawJson        Json?    // extra metrics
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  audit Audit @relation(fields: [auditId], references: [id], onDelete: Cascade)
+}
+
+model Screenshot {
+  id        String   @id @default(uuid())
+  auditId   String
+  filename  String
+  path      String
+  ocrText   String?  @db.Text
+  orderIdx  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  audit Audit @relation(fields: [auditId], references: [id], onDelete: Cascade)
+}
+
+model Report {
+  id         String   @id @default(uuid())
+  auditId    String
+  type       String   // audit | content_plan
+  contentJson Json    // full AI output
+  pdfPath    String?
+  excelPath  String?
+  docxPath   String?
+  createdAt  DateTime @default(now())
+
+  audit Audit @relation(fields: [auditId], references: [id], onDelete: Cascade)
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  auditId   String
+  userId    String
+  body      String   @db.Text
+  createdAt DateTime @default(now())
+
+  audit Audit @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  user User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
